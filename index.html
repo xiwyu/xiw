@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2048 手機版</title>
+    <style>
+        :root {
+            --bg-color: #bbada0;
+            --tile-bg: #cdc1b4;
+            --text-dark: #776e65;
+            --text-light: #f9f6f2;
+        }
+
+        * {
+            touch-action: none; /* 防止手機瀏覽器預設滑動行為 */
+            user-select: none;
+        }
+
+        body {
+            background-color: #faf8ef;
+            color: var(--text-dark);
+            font-family: "Clear Sans", Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .header {
+            width: 90vw;
+            max-width: 400px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .score-box {
+            background: var(--bg-color);
+            padding: 5px 15px;
+            border-radius: 5px;
+            color: white;
+            text-align: center;
+        }
+
+        #score { font-weight: bold; font-size: 1.2em; }
+
+        /* 遊戲容器 */
+        .grid-container {
+            width: 90vw;
+            height: 90vw;
+            max-width: 400px;
+            max-height: 400px;
+            background-color: var(--bg-color);
+            border-radius: 6px;
+            padding: 10px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 10px;
+            position: relative;
+        }
+
+        .cell {
+            background-color: var(--tile-bg);
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 24px;
+            transition: all 0.1s ease;
+        }
+
+        /* 方塊數值顏色樣式 */
+        .n-2 { background: #eee4da; color: #776e65; }
+        .n-4 { background: #ede0c8; color: #776e65; }
+        .n-8 { background: #f2b179; color: white; }
+        .n-16 { background: #f59563; color: white; }
+        .n-32 { background: #f67c5f; color: white; }
+        .n-64 { background: #f65e3b; color: white; }
+        .n-128 { background: #edcf72; color: white; font-size: 20px; }
+        .n-256 { background: #edcc61; color: white; font-size: 20px; }
+        .n-512 { background: #edc850; color: white; font-size: 20px; }
+        .n-1024 { background: #edc53f; color: white; font-size: 16px; }
+        .n-2048 { background: #edc22e; color: white; font-size: 16px; }
+
+        .btn {
+            margin-top: 20px;
+            background: #8f7a66;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1 style="margin:0">2048</h1>
+        <div class="score-box">分數: <span id="score">0</span></div>
+    </div>
+
+    <div class="grid-container" id="grid"></div>
+
+    <button class="btn" onclick="initGame()">重新開始</button>
+
+    <script>
+        const gridContainer = document.getElementById('grid');
+        const scoreDisplay = document.getElementById('score');
+        let board = [];
+        let score = 0;
+
+        // 初始化遊戲
+        function initGame() {
+            board = Array(16).fill(0);
+            score = 0;
+            scoreDisplay.innerText = score;
+            gridContainer.innerHTML = '';
+            for (let i = 0; i < 16; i++) {
+                let cell = document.createElement('div');
+                cell.classList.add('cell');
+                gridContainer.appendChild(cell);
+            }
+            addRandom();
+            addRandom();
+            render();
+        }
+
+        // 隨機產生一個 2 或 4
+        function addRandom() {
+            let empty = board.map((v, i) => v === 0 ? i : null).filter(v => v !== null);
+            if (empty.length > 0) {
+                let idx = empty[Math.floor(Math.random() * empty.length)];
+                board[idx] = Math.random() > 0.1 ? 2 : 4;
+            }
+        }
+
+        // 渲染畫面
+        function render() {
+            const cells = document.querySelectorAll('.cell');
+            board.forEach((val, i) => {
+                cells[i].innerText = val === 0 ? '' : val;
+                cells[i].className = 'cell' + (val ? ' n-' + val : '');
+            });
+        }
+
+        // 核心邏輯：滑動合併
+        function slide(row) {
+            let arr = row.filter(v => v !== 0);
+            for (let i = 0; i < arr.length - 1; i++) {
+                if (arr[i] === arr[i + 1]) {
+                    arr[i] *= 2;
+                    score += arr[i];
+                    arr.splice(i + 1, 1);
+                }
+            }
+            while (arr.length < 4) arr.push(0);
+            return arr;
+        }
+
+        function move(direction) {
+            let oldBoard = [...board];
+            for (let i = 0; i < 4; i++) {
+                let row = [];
+                if (direction === 'L' || direction === 'R') {
+                    row = board.slice(i * 4, i * 4 + 4);
+                    if (direction === 'R') row.reverse();
+                    let newRow = slide(row);
+                    if (direction === 'R') newRow.reverse();
+                    for (let j = 0; j < 4; j++) board[i * 4 + j] = newRow[j];
+                } else {
+                    row = [board[i], board[i + 4], board[i + 8], board[i + 12]];
+                    if (direction === 'D') row.reverse();
+                    let newRow = slide(row);
+                    if (direction === 'D') newRow.reverse();
+                    for (let j = 0; j < 4; j++) board[i + j * 4] = newRow[j];
+                }
+            }
+
+            if (JSON.stringify(oldBoard) !== JSON.stringify(board)) {
+                addRandom();
+                render();
+                scoreDisplay.innerText = score;
+                checkGameOver();
+            }
+        }
+
+        function checkGameOver() {
+            if (!board.includes(0)) {
+                // 這裡可以簡單檢查是否還能合併，略
+            }
+        }
+
+        // 鍵盤控制
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowLeft') move('L');
+            if (e.key === 'ArrowRight') move('R');
+            if (e.key === 'ArrowUp') move('U');
+            if (e.key === 'ArrowDown') move('D');
+        });
+
+        // 手機觸控控制
+        let touchStartX, touchStartY;
+        gridContainer.addEventListener('touchstart', e => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, {passive: false});
+
+        gridContainer.addEventListener('touchend', e => {
+            let dx = e.changedTouches[0].clientX - touchStartX;
+            let dy = e.changedTouches[0].clientY - touchStartY;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (Math.abs(dx) > 30) move(dx > 0 ? 'R' : 'L');
+            } else {
+                if (Math.abs(dy) > 30) move(dy > 0 ? 'D' : 'U');
+            }
+        }, {passive: false});
+
+        initGame();
+    </script>
+</body>
+</html>
